@@ -95,15 +95,17 @@
             100% { opacity: 0;          transform: translate(-50%, -50%) scale(0.6); }
         }
 
-        /* ---------- CAMADA DE TOQUE (libera o som no Android) ---------- */
+                /* ---------- CAMADA DE TOQUE (libera o som no Android) ---------- */
         .toque {
             position: absolute;
             inset: 0;
             z-index: 4;
             display: flex;
-            align-items: flex-end;
-            justify-content: center;
-            padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px));
+            align-items: flex-start;
+            justify-content: flex-end;
+            /* topo/direita, ao lado do botão de som (40px + folga) */
+            padding-top: calc(14px + env(safe-area-inset-top, 0px));
+            padding-right: calc(62px + env(safe-area-inset-right, 0px));
             background: transparent;
             cursor: pointer;
             -webkit-tap-highlight-color: transparent;
@@ -113,18 +115,21 @@
         .toque.sumir { opacity: 0; pointer-events: none; }
 
         .toque span {
-            padding: 9px 18px;
+            display: inline-flex;
+            align-items: center;
+            height: 40px;                  /* mesma altura do botão de som */
+            padding: 0 12px;
             border-radius: 999px;
-            background: rgba(0, 0, 0, 0.45);
-            border: 1px solid rgba(255, 255, 255, 0.25);
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.2);
             color: #fff;
-            font: 14px/1.2 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-            letter-spacing: 0.3px;
-            animation: dica 2s ease-in-out infinite;
+            font: 12px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            letter-spacing: 0.2px;
+            animation: dica 2.4s ease-in-out infinite;
         }
         @keyframes dica {
-            0%, 100% { opacity: 0.6; }
-            50%      { opacity: 1; }
+            0%, 100% { opacity: 0.4; }
+            50%      { opacity: 0.85; }
         }
 
         /* ---------- BOTÃO DO SOM (discreto) ---------- */
