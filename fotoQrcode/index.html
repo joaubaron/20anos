@@ -38,37 +38,30 @@
             overflow: hidden;
         }
 
-        /* Estrelinha: núcleo + cruz longa */
-        .estrela {
+        /* Bokeh: disco macio com a borda um pouco mais clara */
+        .bokeh {
             position: absolute;
-            width: var(--s);
-            height: var(--s);
-            transform: translate(-50%, -50%);
+            width: calc(var(--p) * 1%);   /* % da largura da foto */
+            aspect-ratio: 1 / 1;
+            margin: calc(var(--p) * -0.5%) 0 0 calc(var(--p) * -0.5%);
+            border-radius: 50%;
+            background: radial-gradient(circle,
+                rgba(var(--rgb), 0.55) 0%,
+                rgba(var(--rgb), 0.65) 62%,
+                rgba(var(--rgb), 0.9)  84%,
+                rgba(var(--rgb), 0)    100%);
+            mix-blend-mode: screen;
+            filter: blur(0.6px);
             opacity: 0;
-            background:
-                radial-gradient(circle, #fff 0%, var(--cor) 7%, transparent 16%) center / 100% 100% no-repeat,
-                linear-gradient(90deg, transparent, var(--cor) 50%, transparent) center / 100% 1px no-repeat,
-                linear-gradient(0deg,  transparent, var(--cor) 50%, transparent) center / 1px 100% no-repeat;
-            filter: drop-shadow(0 0 3px var(--cor));
-            animation: cintilar var(--dur) infinite ease-in-out;
+            animation: flutuar var(--dur) infinite ease-in-out;
             animation-delay: var(--delay);
+            will-change: opacity, transform;
         }
 
-        /* Cruz diagonal, menor */
-        .estrela::before {
-            content: "";
-            position: absolute;
-            inset: 0;
-            transform: rotate(45deg) scale(0.55);
-            background:
-                linear-gradient(90deg, transparent, var(--cor) 50%, transparent) center / 100% 1px no-repeat,
-                linear-gradient(0deg,  transparent, var(--cor) 50%, transparent) center / 1px 100% no-repeat;
-        }
-
-        /* Piscar bem suave */
-        @keyframes cintilar {
-            0%, 100% { opacity: 0.05; transform: translate(-50%, -50%) scale(0.85); }
-            50%      { opacity: 0.7;  transform: translate(-50%, -50%) scale(1); }
+        /* Aparece, brilha de leve e some, derivando bem pouco */
+        @keyframes flutuar {
+            0%, 100% { opacity: 0;            transform: translate(0, 0) scale(0.92); }
+            50%      { opacity: var(--max);   transform: translate(var(--dx), var(--dy)) scale(1); }
         }
     </style>
 </head>
@@ -81,11 +74,12 @@
 
     <script>
         (function () {
-            var QUANTIDADE = 18;            // menos = mais discreto
-            var TAM_MIN = 14, TAM_MAX = 32; // tamanho da estrela em px
-            var CLAREAR = 0.6;              // 0 = cor pura da foto, 1 = branco
-            var LUZ_MIN = 90;               // só nasce em pontos com brilho acima disso (0 a 255)
-            var DUR_MIN = 5, DUR_MAX = 10;  // segundos por piscada (maior = mais suave)
+            var QUANTIDADE = 16;             // menos = mais discreto
+            var TAM_MIN = 4, TAM_MAX = 16;   // tamanho em % da largura da foto
+            var OPAC_MIN = 0.12, OPAC_MAX = 0.38; // intensidade máxima (0 a 1)
+            var CLAREAR = 0.35;              // 0 = cor pura da foto, 1 = branco
+            var DUR_MIN = 8, DUR_MAX = 16;   // segundos por ciclo (maior = mais suave)
+            var DERIVA = 1.5;                // quanto o círculo se move (% da foto)
 
             var img = document.getElementById('foto');
             var camada = document.getElementById('brilhos');
@@ -100,32 +94,28 @@
                     ctx.drawImage(img, 0, 0, AW, AH);
                     amostra = ctx.getImageData(0, 0, AW, AH).data;
                 } catch (e) {
-                    amostra = null;
+                    amostra = null; // canvas bloqueado (file://): usa dourado
                 }
             }
 
-            function pixel(px, py) {
-                var x = Math.min(AW - 1, Math.floor(px * AW));
-                var y = Math.min(AH - 1, Math.floor(py * AH));
-                var i = (y * AW + x) * 4;
-                return [amostra[i], amostra[i + 1], amostra[i + 2]];
-            }
-
-            // Sorteia um ponto, preferindo áreas claras da foto
-            function sortearPonto() {
-                var melhor = null, melhorLuz = -1;
-                for (var t = 0; t < 25; t++) {
-                    var px = Math.random(), py = Math.random();
-                    if (!amostra) return { x: px, y: py, cor: 'rgb(255,236,200)' };
-                    var p = pixel(px, py);
-                    var luz = 0.299 * p[0] + 0.587 * p[1] + 0.114 * p[2];
-                    if (luz > melhorLuz) { melhorLuz = luz; melhor = { x: px, y: py, p: p }; }
-                    if (luz >= LUZ_MIN) break;
+            // Cor média de uma pequena região da foto, clareada
+            function corNoPonto(px, py) {
+                if (!amostra) return '255,214,150';
+                var cx = Math.floor(px * AW), cy = Math.floor(py * AH);
+                var r = 0, g = 0, b = 0, n = 0;
+                for (var dy = -2; dy <= 2; dy++) {
+                    for (var dx = -2; dx <= 2; dx++) {
+                        var x = Math.min(AW - 1, Math.max(0, cx + dx));
+                        var y = Math.min(AH - 1, Math.max(0, cy + dy));
+                        var i = (y * AW + x) * 4;
+                        r += amostra[i]; g += amostra[i + 1]; b += amostra[i + 2]; n++;
+                    }
                 }
-                var r = Math.round(melhor.p[0] + (255 - melhor.p[0]) * CLAREAR);
-                var g = Math.round(melhor.p[1] + (255 - melhor.p[1]) * CLAREAR);
-                var b = Math.round(melhor.p[2] + (255 - melhor.p[2]) * CLAREAR);
-                return { x: melhor.x, y: melhor.y, cor: 'rgb(' + r + ',' + g + ',' + b + ')' };
+                r = r / n; g = g / n; b = b / n;
+                r = Math.round(r + (255 - r) * CLAREAR);
+                g = Math.round(g + (255 - g) * CLAREAR);
+                b = Math.round(b + (255 - b) * CLAREAR);
+                return r + ',' + g + ',' + b;
             }
 
             // Área onde a foto realmente aparece (object-fit: contain)
@@ -141,18 +131,25 @@
                 camada.style.top = ((ch - h) / 2) + 'px';
             }
 
+            function rand(a, b) { return a + Math.random() * (b - a); }
+
             function criarBrilhos() {
                 camada.innerHTML = '';
                 for (var n = 0; n < QUANTIDADE; n++) {
-                    var pt = sortearPonto();
+                    var px = Math.random(), py = Math.random();
                     var d = document.createElement('div');
-                    d.className = 'estrela';
-                    d.style.left = (pt.x * 100) + '%';
-                    d.style.top = (pt.y * 100) + '%';
-                    d.style.setProperty('--s', (TAM_MIN + Math.random() * (TAM_MAX - TAM_MIN)).toFixed(0) + 'px');
-                    d.style.setProperty('--cor', pt.cor);
-                    d.style.setProperty('--dur', (DUR_MIN + Math.random() * (DUR_MAX - DUR_MIN)).toFixed(1) + 's');
+                    d.className = 'bokeh';
+                    d.style.left = (px * 100) + '%';
+                    d.style.top = (py * 100) + '%';
+                    // poucos grandes, muitos pequenos
+                    var t = Math.pow(Math.random(), 1.6);
+                    d.style.setProperty('--p', (TAM_MIN + t * (TAM_MAX - TAM_MIN)).toFixed(1));
+                    d.style.setProperty('--rgb', corNoPonto(px, py));
+                    d.style.setProperty('--max', rand(OPAC_MIN, OPAC_MAX).toFixed(2));
+                    d.style.setProperty('--dur', rand(DUR_MIN, DUR_MAX).toFixed(1) + 's');
                     d.style.setProperty('--delay', (-Math.random() * DUR_MAX).toFixed(1) + 's');
+                    d.style.setProperty('--dx', rand(-DERIVA, DERIVA).toFixed(1) + 'vmin');
+                    d.style.setProperty('--dy', rand(-DERIVA, DERIVA).toFixed(1) + 'vmin');
                     camada.appendChild(d);
                 }
             }
