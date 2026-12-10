@@ -45,9 +45,9 @@
             aspect-ratio: 1 / 1;
             border-radius: 50%;
             background: radial-gradient(circle,
-                rgba(var(--rgb), 0.55) 0%,
-                rgba(var(--rgb), 0.70) 65%,
-                rgba(var(--rgb), 0.95) 85%,
+                rgba(var(--rgb), 0.65) 0%,
+                rgba(var(--rgb), 0.80) 65%,
+                rgba(var(--rgb), 1)    85%,
                 rgba(var(--rgb), 0)    100%);
             mix-blend-mode: screen;
             filter: blur(0.8px);
@@ -58,8 +58,8 @@
         }
 
         @keyframes bokehPisca {
-            0%, 100% { opacity: 0.05;
-                       transform: translate(-50%, -50%) scale(0.94); }
+            0%, 100% { opacity: 0.15;
+                       transform: translate(-50%, -50%) scale(0.95); }
             50%      { opacity: var(--max);
                        transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1); }
         }
@@ -72,10 +72,10 @@
             mix-blend-mode: screen;
             opacity: 0;
             background:
-                radial-gradient(circle, #fff 0%, rgba(var(--rgb), 0.9) 9%, transparent 22%),
-                radial-gradient(ellipse 50% 2.2% at 50% 50%, #fff 0%, rgba(var(--rgb), 0.7) 45%, transparent 100%),
-                radial-gradient(ellipse 2.2% 50% at 50% 50%, #fff 0%, rgba(var(--rgb), 0.7) 45%, transparent 100%);
-            filter: drop-shadow(0 0 4px rgba(var(--rgb), 0.9));
+                radial-gradient(circle, #fff 0%, #fff 6%, rgba(var(--rgb), 0.95) 12%, transparent 26%),
+                radial-gradient(ellipse 50% 3% at 50% 50%, #fff 0%, rgba(var(--rgb), 0.85) 50%, transparent 100%),
+                radial-gradient(ellipse 3% 50% at 50% 50%, #fff 0%, rgba(var(--rgb), 0.85) 50%, transparent 100%);
+            filter: drop-shadow(0 0 6px rgba(var(--rgb), 1)) drop-shadow(0 0 2px #fff);
             animation: estrelaPisca var(--dur) infinite ease-in-out;
             animation-delay: var(--delay);
             will-change: opacity, transform;
@@ -86,15 +86,15 @@
             content: "";
             position: absolute;
             inset: 0;
-            transform: rotate(45deg) scale(0.6);
+            transform: rotate(45deg) scale(0.62);
             background:
-                radial-gradient(ellipse 50% 2.2% at 50% 50%, #fff 0%, rgba(var(--rgb), 0.6) 45%, transparent 100%),
-                radial-gradient(ellipse 2.2% 50% at 50% 50%, #fff 0%, rgba(var(--rgb), 0.6) 45%, transparent 100%);
+                radial-gradient(ellipse 50% 3% at 50% 50%, #fff 0%, rgba(var(--rgb), 0.75) 50%, transparent 100%),
+                radial-gradient(ellipse 3% 50% at 50% 50%, #fff 0%, rgba(var(--rgb), 0.75) 50%, transparent 100%);
         }
 
         @keyframes estrelaPisca {
-            0%, 100% { opacity: 0.15; transform: translate(-50%, -50%) scale(0.7); }
-            50%      { opacity: 1;    transform: translate(-50%, -50%) scale(1); }
+            0%, 100% { opacity: 0.3; transform: translate(-50%, -50%) scale(0.75); }
+            50%      { opacity: 1;   transform: translate(-50%, -50%) scale(1); }
         }
     </style>
 </head>
@@ -108,14 +108,14 @@
     <script>
         (function () {
             /* ===== AJUSTES ===== */
-            var N_BOKEH = 14;                  // quantidade de círculos
-            var BOKEH_MIN = 5, BOKEH_MAX = 17; // tamanho (% da largura da foto)
-            var BOKEH_OPAC_MIN = 0.25, BOKEH_OPAC_MAX = 0.5; // intensidade máxima
+            var N_BOKEH = 22;                  // quantidade de círculos
+            var BOKEH_MIN = 6, BOKEH_MAX = 20; // tamanho (% da largura da foto)
+            var BOKEH_OPAC_MIN = 0.4, BOKEH_OPAC_MAX = 0.75; // intensidade máxima
             var BOKEH_DUR_MIN = 6, BOKEH_DUR_MAX = 12;       // segundos por ciclo
             var BOKEH_DERIVA = 1.5;            // quanto o círculo se move (vmin)
 
-            var N_ESTRELAS = 14;               // quantidade de estrelas
-            var ESTRELA_MIN = 4, ESTRELA_MAX = 10; // tamanho (% da largura da foto)
+            var N_ESTRELAS = 24;               // quantidade de estrelas
+            var ESTRELA_MIN = 6, ESTRELA_MAX = 14; // tamanho (% da largura da foto)
             var ESTRELA_DUR_MIN = 3, ESTRELA_DUR_MAX = 6; // segundos por piscada
 
             var CLAREAR_BOKEH = 0.35;          // 0 = cor pura da foto, 1 = branco
