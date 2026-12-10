@@ -15,7 +15,7 @@
             width: 100%;
             height: 100%;
             overflow: hidden;
-            background-color: #000;
+            background-color: #000; /* Fundo preto para as bordas */
         }
 
         /* Container principal */
@@ -32,7 +32,8 @@
         .foto-fundo {
             width: 100%;
             height: 100%;
-            object-fit: contain; /* Foto inteira sem cortes */
+            /* contain garante que a foto SEMPRE apareça inteira, sem cortes */
+            object-fit: contain; 
             position: absolute;
             top: 0;
             left: 0;
@@ -56,11 +57,11 @@
             position: absolute;
             border-radius: 50%;
             background: white;
-            filter: blur(2px); /* Deixa a borda do círculo suave */
+            filter: blur(2px);
             animation: piscarCor 4s infinite alternate ease-in-out;
         }
 
-        /* Cores dos círculos (via animation e box-shadow) */
+        /* Cores e posições dos círculos */
         .c1 { width: 8px; height: 8px; top: 15%; left: 20%; animation-delay: 0s; box-shadow: 0 0 10px rgba(0, 150, 255, 0.8); }
         .c2 { width: 12px; height: 12px; top: 30%; left: 80%; animation-delay: 1.5s; box-shadow: 0 0 15px rgba(200, 100, 255, 0.8); }
         .c3 { width: 5px; height: 5px; top: 70%; left: 15%; animation-delay: 0.7s; box-shadow: 0 0 8px rgba(255, 200, 50, 0.8); }
@@ -74,31 +75,12 @@
 
         /* Animação de brilho e mudança de cor */
         @keyframes piscarCor {
-            0% { 
-                transform: scale(0.8); 
-                opacity: 0.2; 
-                filter: blur(2px) hue-rotate(0deg); 
-            }
-            50% { 
-                transform: scale(1.2); 
-                opacity: 0.8; 
-                filter: blur(1px) hue-rotate(45deg); 
-            }
-            100% { 
-                transform: scale(0.9); 
-                opacity: 0.4; 
-                filter: blur(2px) hue-rotate(90deg); 
-            }
+            0% { transform: scale(0.8); opacity: 0.2; filter: blur(2px) hue-rotate(0deg); }
+            50% { transform: scale(1.2); opacity: 0.8; filter: blur(1px) hue-rotate(45deg); }
+            100% { transform: scale(0.9); opacity: 0.4; filter: blur(2px) hue-rotate(90deg); }
         }
 
-        /* Ajuste para telas de celular */
-        @media (max-width: 768px) {
-            .foto-fundo {
-                object-fit: cover;
-            }
-            /* Aumenta um pouco os círculos em telas pequenas para ficarem visíveis */
-            .circulo { transform: scale(1.2); } 
-        }
+        /* Não precisamos mais do @media mudando para "cover". O "contain" vale para tudo agora. */
     </style>
 </head>
 <body>
