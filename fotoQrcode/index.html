@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Nossa Foto</title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -56,7 +56,6 @@
             will-change: opacity, transform;
         }
 
-        /* Nasce, brilha e some (uma vez só; o JS recria em outro lugar) */
         @keyframes bokehVida {
             0%   { opacity: 0;          transform: translate(-50%, -50%) scale(0.85); }
             50%  { opacity: var(--max); transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1); }
@@ -95,6 +94,27 @@
             45%  { opacity: var(--max); transform: translate(-50%, -50%) scale(1); }
             100% { opacity: 0;          transform: translate(-50%, -50%) scale(0.6); }
         }
+
+        /* ---------- BOTÃO DO SOM (discreto) ---------- */
+        .btn-som {
+            position: absolute;
+            z-index: 3;
+            right: calc(14px + env(safe-area-inset-right, 0px));
+            bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+            width: 40px;
+            height: 40px;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            border-radius: 50%;
+            background: rgba(0, 0, 0, 0.35);
+            color: #fff;
+            font-size: 18px;
+            line-height: 1;
+            cursor: pointer;
+            opacity: 0.55;
+            transition: opacity 0.3s;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .btn-som:hover, .btn-som:active { opacity: 1; }
     </style>
 </head>
 <body>
@@ -102,9 +122,65 @@
     <div class="container">
         <img id="foto" src="pseuteamo.webp" alt="Nossa Foto" class="foto-fundo">
         <div id="brilhos" class="camada-brilhos"></div>
+        <button id="btnSom" class="btn-som" type="button" aria-label="Pausar ou tocar a música">🔊</button>
     </div>
 
+    <audio id="trilha" src="vivirsinaire.mp3" loop preload="auto"></audio>
+
     <script>
+        /* ================= MÚSICA ================= */
+        (function () {
+            var VOLUME = 0.5;                  // 0 a 1 (menor = mais "por baixo")
+
+            var audio = document.getElementById('trilha');
+            var btn = document.getElementById('btnSom');
+            var querTocar = true;              // vira false se a pessoa pausar no botão
+
+            audio.volume = VOLUME;
+
+            function atualizarBotao() {
+                btn.textContent = (!audio.paused) ? '🔊' : '🔇';
+            }
+
+            function tocar() {
+                var p = audio.play();
+                if (p && p.then) {
+                    p.then(atualizarBotao).catch(function () { atualizarBotao(); });
+                }
+            }
+
+            // Tenta tocar ao abrir; se o navegador bloquear, começa no 1º toque
+            tocar();
+            function primeiroToque(e) {
+                if (e.target === btn) return;  // o botão cuida de si mesmo
+                if (querTocar && audio.paused) tocar();
+                remover();
+            }
+            function remover() {
+                document.removeEventListener('pointerdown', primeiroToque);
+                document.removeEventListener('keydown', primeiroToque);
+            }
+            document.addEventListener('pointerdown', primeiroToque);
+            document.addEventListener('keydown', primeiroToque);
+
+            btn.addEventListener('click', function () {
+                if (audio.paused) { querTocar = true; tocar(); }
+                else { querTocar = false; audio.pause(); atualizarBotao(); }
+                remover();
+            });
+
+            // Pausa quando a aba/app vai para segundo plano e retoma ao voltar
+            document.addEventListener('visibilitychange', function () {
+                if (document.hidden) audio.pause();
+                else if (querTocar) tocar();
+            });
+
+            audio.addEventListener('play', atualizarBotao);
+            audio.addEventListener('pause', atualizarBotao);
+            atualizarBotao();
+        })();
+
+        /* ================= BRILHOS ================= */
         (function () {
             /* ===== AJUSTES ===== */
             var N_BOKEH = 8;                   // círculos ao mesmo tempo (no máximo)
