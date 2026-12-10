@@ -52,16 +52,15 @@
             mix-blend-mode: screen;
             filter: blur(0.8px);
             opacity: 0;
-            animation: bokehPisca var(--dur) infinite ease-in-out;
-            animation-delay: var(--delay);
+            animation: bokehVida var(--dur) ease-in-out 1 both;
             will-change: opacity, transform;
         }
 
-        @keyframes bokehPisca {
-            0%, 100% { opacity: 0.15;
-                       transform: translate(-50%, -50%) scale(0.95); }
-            50%      { opacity: var(--max);
-                       transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1); }
+        /* Nasce, brilha e some (uma vez só; o JS recria em outro lugar) */
+        @keyframes bokehVida {
+            0%   { opacity: 0;          transform: translate(-50%, -50%) scale(0.85); }
+            50%  { opacity: var(--max); transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1); }
+            100% { opacity: 0;          transform: translate(calc(-50% + var(--dx) * 2), calc(-50% + var(--dy) * 2)) scale(1.05); }
         }
 
         /* ---------- ESTRELA: 4 raios longos + 4 diagonais menores ---------- */
@@ -75,9 +74,8 @@
                 radial-gradient(circle, #fff 0%, #fff 6%, rgba(var(--rgb), 0.95) 12%, transparent 26%),
                 radial-gradient(ellipse 50% 3% at 50% 50%, #fff 0%, rgba(var(--rgb), 0.85) 50%, transparent 100%),
                 radial-gradient(ellipse 3% 50% at 50% 50%, #fff 0%, rgba(var(--rgb), 0.85) 50%, transparent 100%);
-            filter: drop-shadow(0 0 6px rgba(var(--rgb), 1)) drop-shadow(0 0 2px #fff);
-            animation: estrelaPisca var(--dur) infinite ease-in-out;
-            animation-delay: var(--delay);
+            filter: drop-shadow(0 0 5px rgba(var(--rgb), 1));
+            animation: estrelaVida var(--dur) ease-in-out 1 both;
             will-change: opacity, transform;
         }
 
@@ -92,9 +90,10 @@
                 radial-gradient(ellipse 3% 50% at 50% 50%, #fff 0%, rgba(var(--rgb), 0.75) 50%, transparent 100%);
         }
 
-        @keyframes estrelaPisca {
-            0%, 100% { opacity: 0.3; transform: translate(-50%, -50%) scale(0.75); }
-            50%      { opacity: 1;   transform: translate(-50%, -50%) scale(1); }
+        @keyframes estrelaVida {
+            0%   { opacity: 0;          transform: translate(-50%, -50%) scale(0.4); }
+            45%  { opacity: var(--max); transform: translate(-50%, -50%) scale(1); }
+            100% { opacity: 0;          transform: translate(-50%, -50%) scale(0.6); }
         }
     </style>
 </head>
@@ -108,18 +107,21 @@
     <script>
         (function () {
             /* ===== AJUSTES ===== */
-            var N_BOKEH = 22;                  // quantidade de círculos
-            var BOKEH_MIN = 6, BOKEH_MAX = 20; // tamanho (% da largura da foto)
-            var BOKEH_OPAC_MIN = 0.4, BOKEH_OPAC_MAX = 0.75; // intensidade máxima
-            var BOKEH_DUR_MIN = 6, BOKEH_DUR_MAX = 12;       // segundos por ciclo
-            var BOKEH_DERIVA = 1.5;            // quanto o círculo se move (vmin)
+            var N_BOKEH = 8;                   // círculos ao mesmo tempo (no máximo)
+            var BOKEH_MIN = 5, BOKEH_MAX = 16; // tamanho (% da largura da foto)
+            var BOKEH_OPAC_MIN = 0.3, BOKEH_OPAC_MAX = 0.55; // intensidade máxima
+            var BOKEH_DUR_MIN = 4, BOKEH_DUR_MAX = 8;        // quanto tempo ficam na tela (s)
+            var BOKEH_DERIVA = 1.2;            // quanto o círculo se move (vmin)
 
-            var N_ESTRELAS = 24;               // quantidade de estrelas
-            var ESTRELA_MIN = 6, ESTRELA_MAX = 14; // tamanho (% da largura da foto)
-            var ESTRELA_DUR_MIN = 3, ESTRELA_DUR_MAX = 6; // segundos por piscada
+            var N_ESTRELAS = 10;               // estrelas ao mesmo tempo (no máximo)
+            var ESTRELA_MIN = 5, ESTRELA_MAX = 11; // tamanho (% da largura da foto)
+            var ESTRELA_OPAC_MIN = 0.6, ESTRELA_OPAC_MAX = 0.95;
+            var ESTRELA_DUR_MIN = 2.5, ESTRELA_DUR_MAX = 5;  // quanto tempo ficam na tela (s)
+
+            var PAUSA_MIN = 0.5, PAUSA_MAX = 4; // descanso antes de reaparecer em outro lugar (s)
 
             var CLAREAR_BOKEH = 0.35;          // 0 = cor pura da foto, 1 = branco
-            var CLAREAR_ESTRELA = 0.7;         // estrelas mais claras que o bokeh
+            var CLAREAR_ESTRELA = 0.7;
             /* =================== */
 
             var img = document.getElementById('foto');
@@ -187,46 +189,56 @@
                 camada.style.top = ((ch - h) / 2) + 'px';
             }
 
-            function criarBokeh() {
-                for (var n = 0; n < N_BOKEH; n++) {
-                    var px = Math.random(), py = Math.random();
-                    var d = document.createElement('div');
-                    d.className = 'bokeh';
-                    d.style.left = (px * 100) + '%';
-                    d.style.top = (py * 100) + '%';
+            // Sorteia novo lugar, tamanho, cor e duração, e dispara a animação
+            function nascer(el, tipo) {
+                var px, py, rgb;
+                if (tipo === 'bokeh') {
+                    px = Math.random(); py = Math.random();
+                    rgb = corNoPonto(px, py, CLAREAR_BOKEH);
                     var t = Math.pow(Math.random(), 1.4); // mais pequenos que grandes
-                    d.style.setProperty('--p', (BOKEH_MIN + t * (BOKEH_MAX - BOKEH_MIN)).toFixed(1));
-                    d.style.setProperty('--rgb', corNoPonto(px, py, CLAREAR_BOKEH));
-                    d.style.setProperty('--max', rand(BOKEH_OPAC_MIN, BOKEH_OPAC_MAX).toFixed(2));
-                    d.style.setProperty('--dur', rand(BOKEH_DUR_MIN, BOKEH_DUR_MAX).toFixed(1) + 's');
-                    d.style.setProperty('--delay', (-Math.random() * BOKEH_DUR_MAX).toFixed(1) + 's');
-                    d.style.setProperty('--dx', rand(-BOKEH_DERIVA, BOKEH_DERIVA).toFixed(1) + 'vmin');
-                    d.style.setProperty('--dy', rand(-BOKEH_DERIVA, BOKEH_DERIVA).toFixed(1) + 'vmin');
-                    camada.appendChild(d);
+                    el.style.setProperty('--p', (BOKEH_MIN + t * (BOKEH_MAX - BOKEH_MIN)).toFixed(1));
+                    el.style.setProperty('--max', rand(BOKEH_OPAC_MIN, BOKEH_OPAC_MAX).toFixed(2));
+                    el.style.setProperty('--dur', rand(BOKEH_DUR_MIN, BOKEH_DUR_MAX).toFixed(1) + 's');
+                    el.style.setProperty('--dx', rand(-BOKEH_DERIVA, BOKEH_DERIVA).toFixed(1) + 'vmin');
+                    el.style.setProperty('--dy', rand(-BOKEH_DERIVA, BOKEH_DERIVA).toFixed(1) + 'vmin');
+                } else {
+                    var pt = pontoClaro();
+                    px = pt.x; py = pt.y;
+                    rgb = corNoPonto(px, py, CLAREAR_ESTRELA);
+                    el.style.setProperty('--p', rand(ESTRELA_MIN, ESTRELA_MAX).toFixed(1));
+                    el.style.setProperty('--max', rand(ESTRELA_OPAC_MIN, ESTRELA_OPAC_MAX).toFixed(2));
+                    el.style.setProperty('--dur', rand(ESTRELA_DUR_MIN, ESTRELA_DUR_MAX).toFixed(1) + 's');
                 }
+                el.style.left = (px * 100) + '%';
+                el.style.top = (py * 100) + '%';
+                el.style.setProperty('--rgb', rgb);
+
+                // reinicia a animação
+                el.style.animation = 'none';
+                void el.offsetWidth;
+                el.style.animation = '';
             }
 
-            function criarEstrelas() {
-                for (var n = 0; n < N_ESTRELAS; n++) {
-                    var pt = pontoClaro();
-                    var d = document.createElement('div');
-                    d.className = 'estrela';
-                    d.style.left = (pt.x * 100) + '%';
-                    d.style.top = (pt.y * 100) + '%';
-                    d.style.setProperty('--p', rand(ESTRELA_MIN, ESTRELA_MAX).toFixed(1));
-                    d.style.setProperty('--rgb', corNoPonto(pt.x, pt.y, CLAREAR_ESTRELA));
-                    d.style.setProperty('--dur', rand(ESTRELA_DUR_MIN, ESTRELA_DUR_MAX).toFixed(1) + 's');
-                    d.style.setProperty('--delay', (-Math.random() * ESTRELA_DUR_MAX).toFixed(1) + 's');
-                    camada.appendChild(d);
-                }
+            function criar(tipo) {
+                var el = document.createElement('div');
+                el.className = tipo;
+                // ao terminar a vida, descansa um pouco e reaparece em outro lugar
+                el.addEventListener('animationend', function () {
+                    setTimeout(function () { nascer(el, tipo); }, rand(PAUSA_MIN, PAUSA_MAX) * 1000);
+                });
+                camada.appendChild(el);
+                // início escalonado, para não aparecerem todos juntos
+                el.style.animation = 'none';
+                setTimeout(function () { nascer(el, tipo); }, rand(0, PAUSA_MAX + 2) * 1000);
             }
 
             function iniciar() {
                 lerCores();
                 ajustarCamada();
                 camada.innerHTML = '';
-                criarBokeh();     // bokeh primeiro, estrelas por cima
-                criarEstrelas();
+                var i;
+                for (i = 0; i < N_BOKEH; i++) criar('bokeh');
+                for (i = 0; i < N_ESTRELAS; i++) criar('estrela');
             }
 
             if (img.complete && img.naturalWidth) iniciar();
