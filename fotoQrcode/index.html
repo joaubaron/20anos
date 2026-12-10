@@ -38,30 +38,63 @@
             overflow: hidden;
         }
 
-        /* Bokeh: disco macio com a borda um pouco mais clara */
+        /* ---------- BOKEH: disco macio com borda mais clara ---------- */
         .bokeh {
             position: absolute;
-            width: calc(var(--p) * 1%);   /* % da largura da foto */
+            width: calc(var(--p) * 1%);
             aspect-ratio: 1 / 1;
-            margin: calc(var(--p) * -0.5%) 0 0 calc(var(--p) * -0.5%);
             border-radius: 50%;
             background: radial-gradient(circle,
                 rgba(var(--rgb), 0.55) 0%,
-                rgba(var(--rgb), 0.65) 62%,
-                rgba(var(--rgb), 0.9)  84%,
+                rgba(var(--rgb), 0.70) 65%,
+                rgba(var(--rgb), 0.95) 85%,
                 rgba(var(--rgb), 0)    100%);
             mix-blend-mode: screen;
-            filter: blur(0.6px);
+            filter: blur(0.8px);
             opacity: 0;
-            animation: flutuar var(--dur) infinite ease-in-out;
+            animation: bokehPisca var(--dur) infinite ease-in-out;
             animation-delay: var(--delay);
             will-change: opacity, transform;
         }
 
-        /* Aparece, brilha de leve e some, derivando bem pouco */
-        @keyframes flutuar {
-            0%, 100% { opacity: 0;            transform: translate(0, 0) scale(0.92); }
-            50%      { opacity: var(--max);   transform: translate(var(--dx), var(--dy)) scale(1); }
+        @keyframes bokehPisca {
+            0%, 100% { opacity: 0.05;
+                       transform: translate(-50%, -50%) scale(0.94); }
+            50%      { opacity: var(--max);
+                       transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1); }
+        }
+
+        /* ---------- ESTRELA: 4 raios longos + 4 diagonais menores ---------- */
+        .estrela {
+            position: absolute;
+            width: calc(var(--p) * 1%);
+            aspect-ratio: 1 / 1;
+            mix-blend-mode: screen;
+            opacity: 0;
+            background:
+                radial-gradient(circle, #fff 0%, rgba(var(--rgb), 0.9) 9%, transparent 22%),
+                radial-gradient(ellipse 50% 2.2% at 50% 50%, #fff 0%, rgba(var(--rgb), 0.7) 45%, transparent 100%),
+                radial-gradient(ellipse 2.2% 50% at 50% 50%, #fff 0%, rgba(var(--rgb), 0.7) 45%, transparent 100%);
+            filter: drop-shadow(0 0 4px rgba(var(--rgb), 0.9));
+            animation: estrelaPisca var(--dur) infinite ease-in-out;
+            animation-delay: var(--delay);
+            will-change: opacity, transform;
+        }
+
+        /* Raios diagonais, mais curtos */
+        .estrela::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            transform: rotate(45deg) scale(0.6);
+            background:
+                radial-gradient(ellipse 50% 2.2% at 50% 50%, #fff 0%, rgba(var(--rgb), 0.6) 45%, transparent 100%),
+                radial-gradient(ellipse 2.2% 50% at 50% 50%, #fff 0%, rgba(var(--rgb), 0.6) 45%, transparent 100%);
+        }
+
+        @keyframes estrelaPisca {
+            0%, 100% { opacity: 0.15; transform: translate(-50%, -50%) scale(0.7); }
+            50%      { opacity: 1;    transform: translate(-50%, -50%) scale(1); }
         }
     </style>
 </head>
@@ -74,17 +107,27 @@
 
     <script>
         (function () {
-            var QUANTIDADE = 16;             // menos = mais discreto
-            var TAM_MIN = 4, TAM_MAX = 16;   // tamanho em % da largura da foto
-            var OPAC_MIN = 0.12, OPAC_MAX = 0.38; // intensidade máxima (0 a 1)
-            var CLAREAR = 0.35;              // 0 = cor pura da foto, 1 = branco
-            var DUR_MIN = 8, DUR_MAX = 16;   // segundos por ciclo (maior = mais suave)
-            var DERIVA = 1.5;                // quanto o círculo se move (% da foto)
+            /* ===== AJUSTES ===== */
+            var N_BOKEH = 14;                  // quantidade de círculos
+            var BOKEH_MIN = 5, BOKEH_MAX = 17; // tamanho (% da largura da foto)
+            var BOKEH_OPAC_MIN = 0.25, BOKEH_OPAC_MAX = 0.5; // intensidade máxima
+            var BOKEH_DUR_MIN = 6, BOKEH_DUR_MAX = 12;       // segundos por ciclo
+            var BOKEH_DERIVA = 1.5;            // quanto o círculo se move (vmin)
+
+            var N_ESTRELAS = 14;               // quantidade de estrelas
+            var ESTRELA_MIN = 4, ESTRELA_MAX = 10; // tamanho (% da largura da foto)
+            var ESTRELA_DUR_MIN = 3, ESTRELA_DUR_MAX = 6; // segundos por piscada
+
+            var CLAREAR_BOKEH = 0.35;          // 0 = cor pura da foto, 1 = branco
+            var CLAREAR_ESTRELA = 0.7;         // estrelas mais claras que o bokeh
+            /* =================== */
 
             var img = document.getElementById('foto');
             var camada = document.getElementById('brilhos');
             var amostra = null;
             var AW = 64, AH = 64;
+
+            function rand(a, b) { return a + Math.random() * (b - a); }
 
             function lerCores() {
                 try {
@@ -94,13 +137,13 @@
                     ctx.drawImage(img, 0, 0, AW, AH);
                     amostra = ctx.getImageData(0, 0, AW, AH).data;
                 } catch (e) {
-                    amostra = null; // canvas bloqueado (file://): usa dourado
+                    amostra = null; // file://: usa dourado
                 }
             }
 
             // Cor média de uma pequena região da foto, clareada
-            function corNoPonto(px, py) {
-                if (!amostra) return '255,214,150';
+            function corNoPonto(px, py, clarear) {
+                if (!amostra) return '255,225,170';
                 var cx = Math.floor(px * AW), cy = Math.floor(py * AH);
                 var r = 0, g = 0, b = 0, n = 0;
                 for (var dy = -2; dy <= 2; dy++) {
@@ -111,11 +154,24 @@
                         r += amostra[i]; g += amostra[i + 1]; b += amostra[i + 2]; n++;
                     }
                 }
-                r = r / n; g = g / n; b = b / n;
-                r = Math.round(r + (255 - r) * CLAREAR);
-                g = Math.round(g + (255 - g) * CLAREAR);
-                b = Math.round(b + (255 - b) * CLAREAR);
+                r /= n; g /= n; b /= n;
+                r = Math.round(r + (255 - r) * clarear);
+                g = Math.round(g + (255 - g) * clarear);
+                b = Math.round(b + (255 - b) * clarear);
                 return r + ',' + g + ',' + b;
+            }
+
+            // Sorteia um ponto, preferindo áreas mais claras da foto
+            function pontoClaro() {
+                var melhor = { x: Math.random(), y: Math.random() }, melhorLuz = -1;
+                if (!amostra) return melhor;
+                for (var t = 0; t < 12; t++) {
+                    var px = Math.random(), py = Math.random();
+                    var i = (Math.min(AH - 1, Math.floor(py * AH)) * AW + Math.min(AW - 1, Math.floor(px * AW))) * 4;
+                    var luz = 0.299 * amostra[i] + 0.587 * amostra[i + 1] + 0.114 * amostra[i + 2];
+                    if (luz > melhorLuz) { melhorLuz = luz; melhor = { x: px, y: py }; }
+                }
+                return melhor;
             }
 
             // Área onde a foto realmente aparece (object-fit: contain)
@@ -131,25 +187,36 @@
                 camada.style.top = ((ch - h) / 2) + 'px';
             }
 
-            function rand(a, b) { return a + Math.random() * (b - a); }
-
-            function criarBrilhos() {
-                camada.innerHTML = '';
-                for (var n = 0; n < QUANTIDADE; n++) {
+            function criarBokeh() {
+                for (var n = 0; n < N_BOKEH; n++) {
                     var px = Math.random(), py = Math.random();
                     var d = document.createElement('div');
                     d.className = 'bokeh';
                     d.style.left = (px * 100) + '%';
                     d.style.top = (py * 100) + '%';
-                    // poucos grandes, muitos pequenos
-                    var t = Math.pow(Math.random(), 1.6);
-                    d.style.setProperty('--p', (TAM_MIN + t * (TAM_MAX - TAM_MIN)).toFixed(1));
-                    d.style.setProperty('--rgb', corNoPonto(px, py));
-                    d.style.setProperty('--max', rand(OPAC_MIN, OPAC_MAX).toFixed(2));
-                    d.style.setProperty('--dur', rand(DUR_MIN, DUR_MAX).toFixed(1) + 's');
-                    d.style.setProperty('--delay', (-Math.random() * DUR_MAX).toFixed(1) + 's');
-                    d.style.setProperty('--dx', rand(-DERIVA, DERIVA).toFixed(1) + 'vmin');
-                    d.style.setProperty('--dy', rand(-DERIVA, DERIVA).toFixed(1) + 'vmin');
+                    var t = Math.pow(Math.random(), 1.4); // mais pequenos que grandes
+                    d.style.setProperty('--p', (BOKEH_MIN + t * (BOKEH_MAX - BOKEH_MIN)).toFixed(1));
+                    d.style.setProperty('--rgb', corNoPonto(px, py, CLAREAR_BOKEH));
+                    d.style.setProperty('--max', rand(BOKEH_OPAC_MIN, BOKEH_OPAC_MAX).toFixed(2));
+                    d.style.setProperty('--dur', rand(BOKEH_DUR_MIN, BOKEH_DUR_MAX).toFixed(1) + 's');
+                    d.style.setProperty('--delay', (-Math.random() * BOKEH_DUR_MAX).toFixed(1) + 's');
+                    d.style.setProperty('--dx', rand(-BOKEH_DERIVA, BOKEH_DERIVA).toFixed(1) + 'vmin');
+                    d.style.setProperty('--dy', rand(-BOKEH_DERIVA, BOKEH_DERIVA).toFixed(1) + 'vmin');
+                    camada.appendChild(d);
+                }
+            }
+
+            function criarEstrelas() {
+                for (var n = 0; n < N_ESTRELAS; n++) {
+                    var pt = pontoClaro();
+                    var d = document.createElement('div');
+                    d.className = 'estrela';
+                    d.style.left = (pt.x * 100) + '%';
+                    d.style.top = (pt.y * 100) + '%';
+                    d.style.setProperty('--p', rand(ESTRELA_MIN, ESTRELA_MAX).toFixed(1));
+                    d.style.setProperty('--rgb', corNoPonto(pt.x, pt.y, CLAREAR_ESTRELA));
+                    d.style.setProperty('--dur', rand(ESTRELA_DUR_MIN, ESTRELA_DUR_MAX).toFixed(1) + 's');
+                    d.style.setProperty('--delay', (-Math.random() * ESTRELA_DUR_MAX).toFixed(1) + 's');
                     camada.appendChild(d);
                 }
             }
@@ -157,7 +224,9 @@
             function iniciar() {
                 lerCores();
                 ajustarCamada();
-                criarBrilhos();
+                camada.innerHTML = '';
+                criarBokeh();     // bokeh primeiro, estrelas por cima
+                criarEstrelas();
             }
 
             if (img.complete && img.naturalWidth) iniciar();
