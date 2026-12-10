@@ -38,40 +38,37 @@
             overflow: hidden;
         }
 
-        /* Brilho discreto */
-        .brilho {
+        /* Estrelinha: núcleo + cruz longa */
+        .estrela {
             position: absolute;
             width: var(--s);
             height: var(--s);
-            margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2);
-            border-radius: 50%;
-            background: radial-gradient(circle, #fff 0%, var(--cor) 45%, transparent 75%);
-            box-shadow: 0 0 calc(var(--s) * 2) var(--cor);
+            transform: translate(-50%, -50%);
             opacity: 0;
+            background:
+                radial-gradient(circle, #fff 0%, var(--cor) 7%, transparent 16%) center / 100% 100% no-repeat,
+                linear-gradient(90deg, transparent, var(--cor) 50%, transparent) center / 100% 1px no-repeat,
+                linear-gradient(0deg,  transparent, var(--cor) 50%, transparent) center / 1px 100% no-repeat;
+            filter: drop-shadow(0 0 3px var(--cor));
             animation: cintilar var(--dur) infinite ease-in-out;
             animation-delay: var(--delay);
         }
 
-        /* Pontinhas da estrela (cruz fina) */
-        .brilho::before,
-        .brilho::after {
+        /* Cruz diagonal, menor */
+        .estrela::before {
             content: "";
             position: absolute;
-            top: 50%;
-            left: 50%;
-            background: linear-gradient(to right, transparent, #fff, transparent);
-            transform: translate(-50%, -50%);
-            width: calc(var(--s) * 4);
-            height: 1px;
-            opacity: 0.7;
-        }
-        .brilho::after {
-            transform: translate(-50%, -50%) rotate(90deg);
+            inset: 0;
+            transform: rotate(45deg) scale(0.55);
+            background:
+                linear-gradient(90deg, transparent, var(--cor) 50%, transparent) center / 100% 1px no-repeat,
+                linear-gradient(0deg,  transparent, var(--cor) 50%, transparent) center / 1px 100% no-repeat;
         }
 
+        /* Piscar bem suave */
         @keyframes cintilar {
-            0%, 100% { opacity: 0;    transform: scale(0.3) rotate(0deg); }
-            50%      { opacity: 0.85; transform: scale(1)   rotate(45deg); }
+            0%, 100% { opacity: 0.05; transform: translate(-50%, -50%) scale(0.85); }
+            50%      { opacity: 0.7;  transform: translate(-50%, -50%) scale(1); }
         }
     </style>
 </head>
@@ -84,45 +81,54 @@
 
     <script>
         (function () {
-            var QUANTIDADE = 26;           // quantos brilhos (menos = mais discreto)
-            var TAM_MIN = 3, TAM_MAX = 7;  // tamanho em px
-            var CLAREAR = 0.55;            // 0 = cor pura da foto, 1 = branco
+            var QUANTIDADE = 18;            // menos = mais discreto
+            var TAM_MIN = 14, TAM_MAX = 32; // tamanho da estrela em px
+            var CLAREAR = 0.6;              // 0 = cor pura da foto, 1 = branco
+            var LUZ_MIN = 90;               // só nasce em pontos com brilho acima disso (0 a 255)
+            var DUR_MIN = 5, DUR_MAX = 10;  // segundos por piscada (maior = mais suave)
 
             var img = document.getElementById('foto');
             var camada = document.getElementById('brilhos');
-            var amostra = null;            // pixels da foto reduzida
-            var AMOSTRA_W = 64, AMOSTRA_H = 64;
+            var amostra = null;
+            var AW = 64, AH = 64;
 
-            // Lê as cores da foto numa versão minúscula
             function lerCores() {
                 try {
                     var c = document.createElement('canvas');
-                    c.width = AMOSTRA_W; c.height = AMOSTRA_H;
+                    c.width = AW; c.height = AH;
                     var ctx = c.getContext('2d', { willReadFrequently: true });
-                    ctx.drawImage(img, 0, 0, AMOSTRA_W, AMOSTRA_H);
-                    amostra = ctx.getImageData(0, 0, AMOSTRA_W, AMOSTRA_H).data;
+                    ctx.drawImage(img, 0, 0, AW, AH);
+                    amostra = ctx.getImageData(0, 0, AW, AH).data;
                 } catch (e) {
-                    amostra = null; // canvas bloqueado: usa cores de reserva
+                    amostra = null;
                 }
             }
 
-            // Cor do ponto (0..1, 0..1) da foto, clareada para parecer luz
-            function corNoPonto(px, py) {
-                if (!amostra) {
-                    var reserva = ['255,236,200', '255,214,150', '255,255,255', '255,225,225'];
-                    return 'rgb(' + reserva[Math.floor(Math.random() * reserva.length)] + ')';
-                }
-                var x = Math.min(AMOSTRA_W - 1, Math.floor(px * AMOSTRA_W));
-                var y = Math.min(AMOSTRA_H - 1, Math.floor(py * AMOSTRA_H));
-                var i = (y * AMOSTRA_W + x) * 4;
-                var r = amostra[i], g = amostra[i + 1], b = amostra[i + 2];
-                r = Math.round(r + (255 - r) * CLAREAR);
-                g = Math.round(g + (255 - g) * CLAREAR);
-                b = Math.round(b + (255 - b) * CLAREAR);
-                return 'rgb(' + r + ',' + g + ',' + b + ')';
+            function pixel(px, py) {
+                var x = Math.min(AW - 1, Math.floor(px * AW));
+                var y = Math.min(AH - 1, Math.floor(py * AH));
+                var i = (y * AW + x) * 4;
+                return [amostra[i], amostra[i + 1], amostra[i + 2]];
             }
 
-            // Calcula a área onde a foto realmente aparece (object-fit: contain)
+            // Sorteia um ponto, preferindo áreas claras da foto
+            function sortearPonto() {
+                var melhor = null, melhorLuz = -1;
+                for (var t = 0; t < 25; t++) {
+                    var px = Math.random(), py = Math.random();
+                    if (!amostra) return { x: px, y: py, cor: 'rgb(255,236,200)' };
+                    var p = pixel(px, py);
+                    var luz = 0.299 * p[0] + 0.587 * p[1] + 0.114 * p[2];
+                    if (luz > melhorLuz) { melhorLuz = luz; melhor = { x: px, y: py, p: p }; }
+                    if (luz >= LUZ_MIN) break;
+                }
+                var r = Math.round(melhor.p[0] + (255 - melhor.p[0]) * CLAREAR);
+                var g = Math.round(melhor.p[1] + (255 - melhor.p[1]) * CLAREAR);
+                var b = Math.round(melhor.p[2] + (255 - melhor.p[2]) * CLAREAR);
+                return { x: melhor.x, y: melhor.y, cor: 'rgb(' + r + ',' + g + ',' + b + ')' };
+            }
+
+            // Área onde a foto realmente aparece (object-fit: contain)
             function ajustarCamada() {
                 var cw = img.clientWidth, ch = img.clientHeight;
                 var nw = img.naturalWidth, nh = img.naturalHeight;
@@ -138,15 +144,15 @@
             function criarBrilhos() {
                 camada.innerHTML = '';
                 for (var n = 0; n < QUANTIDADE; n++) {
-                    var px = Math.random(), py = Math.random();
+                    var pt = sortearPonto();
                     var d = document.createElement('div');
-                    d.className = 'brilho';
-                    d.style.left = (px * 100) + '%';
-                    d.style.top = (py * 100) + '%';
-                    d.style.setProperty('--s', (TAM_MIN + Math.random() * (TAM_MAX - TAM_MIN)).toFixed(1) + 'px');
-                    d.style.setProperty('--cor', corNoPonto(px, py));
-                    d.style.setProperty('--dur', (3 + Math.random() * 4).toFixed(1) + 's');
-                    d.style.setProperty('--delay', (-Math.random() * 7).toFixed(1) + 's');
+                    d.className = 'estrela';
+                    d.style.left = (pt.x * 100) + '%';
+                    d.style.top = (pt.y * 100) + '%';
+                    d.style.setProperty('--s', (TAM_MIN + Math.random() * (TAM_MAX - TAM_MIN)).toFixed(0) + 'px');
+                    d.style.setProperty('--cor', pt.cor);
+                    d.style.setProperty('--dur', (DUR_MIN + Math.random() * (DUR_MAX - DUR_MIN)).toFixed(1) + 's');
+                    d.style.setProperty('--delay', (-Math.random() * DUR_MAX).toFixed(1) + 's');
                     camada.appendChild(d);
                 }
             }
