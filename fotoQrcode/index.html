@@ -5,104 +5,167 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Nossa Foto</title>
     <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
 
         body, html {
             width: 100%;
             height: 100%;
             overflow: hidden;
-            background-color: #000; /* Fundo preto para as bordas */
+            background-color: #000;
         }
 
-        /* Container principal */
         .container {
             position: relative;
             width: 100vw;
             height: 100vh;
-            display: flex;
-            justify-content: center;
-            align-items: center;
         }
 
-        /* A Foto de Fundo */
         .foto-fundo {
             width: 100%;
             height: 100%;
-            /* contain garante que a foto SEMPRE apareça inteira, sem cortes */
-            object-fit: contain; 
+            object-fit: contain;
             position: absolute;
             top: 0;
             left: 0;
             z-index: 1;
         }
 
-        /* Camada dos Círculos */
-        .camada-circulos {
+        /* Camada ajustada via JS para cobrir só a área visível da foto */
+        .camada-brilhos {
             position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
             z-index: 2;
             pointer-events: none;
             overflow: hidden;
         }
 
-        /* Estilo base dos círculos */
-        .circulo {
+        /* Brilho discreto */
+        .brilho {
             position: absolute;
+            width: var(--s);
+            height: var(--s);
+            margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2);
             border-radius: 50%;
-            background: white;
-            filter: blur(2px);
-            animation: piscarCor 4s infinite alternate ease-in-out;
+            background: radial-gradient(circle, #fff 0%, var(--cor) 45%, transparent 75%);
+            box-shadow: 0 0 calc(var(--s) * 2) var(--cor);
+            opacity: 0;
+            animation: cintilar var(--dur) infinite ease-in-out;
+            animation-delay: var(--delay);
         }
 
-        /* Cores e posições dos círculos */
-        .c1 { width: 8px; height: 8px; top: 15%; left: 20%; animation-delay: 0s; box-shadow: 0 0 10px rgba(0, 150, 255, 0.8); }
-        .c2 { width: 12px; height: 12px; top: 30%; left: 80%; animation-delay: 1.5s; box-shadow: 0 0 15px rgba(200, 100, 255, 0.8); }
-        .c3 { width: 5px; height: 5px; top: 70%; left: 15%; animation-delay: 0.7s; box-shadow: 0 0 8px rgba(255, 200, 50, 0.8); }
-        .c4 { width: 10px; height: 10px; top: 80%; left: 75%; animation-delay: 2.5s; box-shadow: 0 0 12px rgba(255, 100, 150, 0.8); }
-        .c5 { width: 6px; height: 6px; top: 50%; left: 45%; animation-delay: 1.2s; box-shadow: 0 0 8px rgba(100, 255, 200, 0.8); }
-        .c6 { width: 14px; height: 14px; top: 10%; left: 60%; animation-delay: 3.2s; box-shadow: 0 0 15px rgba(255, 150, 50, 0.8); }
-        .c7 { width: 7px; height: 7px; top: 85%; left: 40%; animation-delay: 0.3s; box-shadow: 0 0 10px rgba(150, 150, 255, 0.8); }
-        .c8 { width: 9px; height: 9px; top: 40%; left: 10%; animation-delay: 2s; box-shadow: 0 0 10px rgba(255, 50, 50, 0.8); }
-        .c9 { width: 11px; height: 11px; top: 60%; left: 85%; animation-delay: 1.8s; box-shadow: 0 0 12px rgba(50, 255, 100, 0.8); }
-        .c10 { width: 6px; height: 6px; top: 25%; left: 50%; animation-delay: 2.8s; box-shadow: 0 0 8px rgba(255, 255, 255, 0.8); }
-
-        /* Animação de brilho e mudança de cor */
-        @keyframes piscarCor {
-            0% { transform: scale(0.8); opacity: 0.2; filter: blur(2px) hue-rotate(0deg); }
-            50% { transform: scale(1.2); opacity: 0.8; filter: blur(1px) hue-rotate(45deg); }
-            100% { transform: scale(0.9); opacity: 0.4; filter: blur(2px) hue-rotate(90deg); }
+        /* Pontinhas da estrela (cruz fina) */
+        .brilho::before,
+        .brilho::after {
+            content: "";
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            background: linear-gradient(to right, transparent, #fff, transparent);
+            transform: translate(-50%, -50%);
+            width: calc(var(--s) * 4);
+            height: 1px;
+            opacity: 0.7;
+        }
+        .brilho::after {
+            transform: translate(-50%, -50%) rotate(90deg);
         }
 
-        /* Não precisamos mais do @media mudando para "cover". O "contain" vale para tudo agora. */
+        @keyframes cintilar {
+            0%, 100% { opacity: 0;    transform: scale(0.3) rotate(0deg); }
+            50%      { opacity: 0.85; transform: scale(1)   rotate(45deg); }
+        }
     </style>
 </head>
 <body>
 
     <div class="container">
-        <!-- A foto -->
-        <img src="pseuteamo.webp" alt="Nossa Foto" class="foto-fundo">
-        
-        <!-- Camada dos círculos piscando -->
-        <div class="camada-circulos">
-            <div class="circulo c1"></div>
-            <div class="circulo c2"></div>
-            <div class="circulo c3"></div>
-            <div class="circulo c4"></div>
-            <div class="circulo c5"></div>
-            <div class="circulo c6"></div>
-            <div class="circulo c7"></div>
-            <div class="circulo c8"></div>
-            <div class="circulo c9"></div>
-            <div class="circulo c10"></div>
-        </div>
+        <img id="foto" src="pseuteamo.webp" alt="Nossa Foto" class="foto-fundo">
+        <div id="brilhos" class="camada-brilhos"></div>
     </div>
+
+    <script>
+        (function () {
+            var QUANTIDADE = 26;           // quantos brilhos (menos = mais discreto)
+            var TAM_MIN = 3, TAM_MAX = 7;  // tamanho em px
+            var CLAREAR = 0.55;            // 0 = cor pura da foto, 1 = branco
+
+            var img = document.getElementById('foto');
+            var camada = document.getElementById('brilhos');
+            var amostra = null;            // pixels da foto reduzida
+            var AMOSTRA_W = 64, AMOSTRA_H = 64;
+
+            // Lê as cores da foto numa versão minúscula
+            function lerCores() {
+                try {
+                    var c = document.createElement('canvas');
+                    c.width = AMOSTRA_W; c.height = AMOSTRA_H;
+                    var ctx = c.getContext('2d', { willReadFrequently: true });
+                    ctx.drawImage(img, 0, 0, AMOSTRA_W, AMOSTRA_H);
+                    amostra = ctx.getImageData(0, 0, AMOSTRA_W, AMOSTRA_H).data;
+                } catch (e) {
+                    amostra = null; // canvas bloqueado: usa cores de reserva
+                }
+            }
+
+            // Cor do ponto (0..1, 0..1) da foto, clareada para parecer luz
+            function corNoPonto(px, py) {
+                if (!amostra) {
+                    var reserva = ['255,236,200', '255,214,150', '255,255,255', '255,225,225'];
+                    return 'rgb(' + reserva[Math.floor(Math.random() * reserva.length)] + ')';
+                }
+                var x = Math.min(AMOSTRA_W - 1, Math.floor(px * AMOSTRA_W));
+                var y = Math.min(AMOSTRA_H - 1, Math.floor(py * AMOSTRA_H));
+                var i = (y * AMOSTRA_W + x) * 4;
+                var r = amostra[i], g = amostra[i + 1], b = amostra[i + 2];
+                r = Math.round(r + (255 - r) * CLAREAR);
+                g = Math.round(g + (255 - g) * CLAREAR);
+                b = Math.round(b + (255 - b) * CLAREAR);
+                return 'rgb(' + r + ',' + g + ',' + b + ')';
+            }
+
+            // Calcula a área onde a foto realmente aparece (object-fit: contain)
+            function ajustarCamada() {
+                var cw = img.clientWidth, ch = img.clientHeight;
+                var nw = img.naturalWidth, nh = img.naturalHeight;
+                if (!nw || !nh) return;
+                var escala = Math.min(cw / nw, ch / nh);
+                var w = nw * escala, h = nh * escala;
+                camada.style.width = w + 'px';
+                camada.style.height = h + 'px';
+                camada.style.left = ((cw - w) / 2) + 'px';
+                camada.style.top = ((ch - h) / 2) + 'px';
+            }
+
+            function criarBrilhos() {
+                camada.innerHTML = '';
+                for (var n = 0; n < QUANTIDADE; n++) {
+                    var px = Math.random(), py = Math.random();
+                    var d = document.createElement('div');
+                    d.className = 'brilho';
+                    d.style.left = (px * 100) + '%';
+                    d.style.top = (py * 100) + '%';
+                    d.style.setProperty('--s', (TAM_MIN + Math.random() * (TAM_MAX - TAM_MIN)).toFixed(1) + 'px');
+                    d.style.setProperty('--cor', corNoPonto(px, py));
+                    d.style.setProperty('--dur', (3 + Math.random() * 4).toFixed(1) + 's');
+                    d.style.setProperty('--delay', (-Math.random() * 7).toFixed(1) + 's');
+                    camada.appendChild(d);
+                }
+            }
+
+            function iniciar() {
+                lerCores();
+                ajustarCamada();
+                criarBrilhos();
+            }
+
+            if (img.complete && img.naturalWidth) iniciar();
+            else img.addEventListener('load', iniciar);
+
+            window.addEventListener('resize', ajustarCamada);
+            window.addEventListener('orientationchange', function () {
+                setTimeout(ajustarCamada, 200);
+            });
+        })();
+    </script>
 
 </body>
 </html>
