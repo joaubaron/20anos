@@ -95,12 +95,44 @@
             100% { opacity: 0;          transform: translate(-50%, -50%) scale(0.6); }
         }
 
+        /* ---------- CAMADA DE TOQUE (libera o som no Android) ---------- */
+        .toque {
+            position: absolute;
+            inset: 0;
+            z-index: 4;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px));
+            background: transparent;
+            cursor: pointer;
+            -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation;
+            transition: opacity 0.6s;
+        }
+        .toque.sumir { opacity: 0; pointer-events: none; }
+
+        .toque span {
+            padding: 9px 18px;
+            border-radius: 999px;
+            background: rgba(0, 0, 0, 0.45);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            color: #fff;
+            font: 14px/1.2 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            letter-spacing: 0.3px;
+            animation: dica 2s ease-in-out infinite;
+        }
+        @keyframes dica {
+            0%, 100% { opacity: 0.6; }
+            50%      { opacity: 1; }
+        }
+
         /* ---------- BOTÃO DO SOM (discreto) ---------- */
         .btn-som {
             position: absolute;
-            z-index: 3;
+            z-index: 5;
             right: calc(14px + env(safe-area-inset-right, 0px));
-            bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+            top: calc(14px + env(safe-area-inset-top, 0px));
             width: 40px;
             height: 40px;
             border: 1px solid rgba(255, 255, 255, 0.25);
@@ -113,6 +145,7 @@
             opacity: 0.55;
             transition: opacity 0.3s;
             -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation;
         }
         .btn-som:hover, .btn-som:active { opacity: 1; }
     </style>
@@ -122,10 +155,14 @@
     <div class="container">
         <img id="foto" src="pseuteamo.webp" alt="Nossa Foto" class="foto-fundo">
         <div id="brilhos" class="camada-brilhos"></div>
-        <button id="btnSom" class="btn-som" type="button" aria-label="Pausar ou tocar a música">🔊</button>
+
+        <!-- Cobre a tela até o primeiro toque (libera o áudio) -->
+        <div id="toque" class="toque"><span>🎵 Toque para ouvir a música</span></div>
+
+        <button id="btnSom" class="btn-som" type="button" aria-label="Ligar ou desligar a música">🔇</button>
     </div>
 
-    <audio id="trilha" src="vivirsinaire.mp3" loop preload="auto"></audio>
+    <audio id="trilha" src="vivirsinaire.mp3" loop preload="auto" playsinline></audio>
 
     <script>
         /* ================= MÚSICA ================= */
@@ -134,49 +171,85 @@
 
             var audio = document.getElementById('trilha');
             var btn = document.getElementById('btnSom');
-            var querTocar = true;              // vira false se a pessoa pausar no botão
+            var toque = document.getElementById('toque');
+            var querSom = true;                // vira false se a pessoa desligar no botão
 
             audio.volume = VOLUME;
 
+            function comSom() { return !audio.paused && !audio.muted; }
+
             function atualizarBotao() {
-                btn.textContent = (!audio.paused) ? '🔊' : '🔇';
+                btn.textContent = comSom() ? '🔊' : '🔇';
             }
 
-            function tocar() {
+            function esconderCamada() {
+                toque.classList.add('sumir');
+            }
+
+            // 1) Ao abrir: começa MUDO (o navegador permite) para ir carregando
+            audio.muted = true;
+            var inicio = audio.play();
+            if (inicio && inicio.catch) inicio.catch(function () {});
+
+            // 2) Libera o som. Precisa ser chamado DENTRO de um toque/clique
+            function ligarSom() {
+                querSom = true;
+                audio.muted = false;
+                audio.volume = VOLUME;
                 var p = audio.play();
                 if (p && p.then) {
-                    p.then(atualizarBotao).catch(function () { atualizarBotao(); });
+                    p.then(function () {
+                        atualizarBotao();
+                        esconderCamada();
+                    }).catch(function () {
+                        // bloqueado: mantém a camada para tentar no próximo toque
+                        audio.muted = true;
+                        atualizarBotao();
+                    });
+                } else {
+                    atualizarBotao();
+                    esconderCamada();
                 }
             }
 
-            // Tenta tocar ao abrir; se o navegador bloquear, começa no 1º toque
-            tocar();
-            function primeiroToque(e) {
-                if (e.target === btn) return;  // o botão cuida de si mesmo
-                if (querTocar && audio.paused) tocar();
-                remover();
+            function desligarSom() {
+                querSom = false;
+                audio.pause();
+                atualizarBotao();
             }
-            function remover() {
-                document.removeEventListener('pointerdown', primeiroToque);
-                document.removeEventListener('keydown', primeiroToque);
-            }
-            document.addEventListener('pointerdown', primeiroToque);
-            document.addEventListener('keydown', primeiroToque);
 
-            btn.addEventListener('click', function () {
-                if (audio.paused) { querTocar = true; tocar(); }
-                else { querTocar = false; audio.pause(); atualizarBotao(); }
-                remover();
+            // Toque na camada: touchend (Android) e click (PC)
+            var ultimoToque = 0;
+            toque.addEventListener('touchend', function (e) {
+                e.preventDefault();            // evita o "clique fantasma" depois
+                ultimoToque = Date.now();
+                ligarSom();
+            }, { passive: false });
+
+            toque.addEventListener('click', function () {
+                if (Date.now() - ultimoToque < 600) return;
+                ligarSom();
             });
 
-            // Pausa quando a aba/app vai para segundo plano e retoma ao voltar
+            // Botão do som
+            btn.addEventListener('click', function () {
+                if (comSom()) desligarSom();
+                else { ligarSom(); }
+            });
+
+            // Pausa em segundo plano e retoma ao voltar
             document.addEventListener('visibilitychange', function () {
-                if (document.hidden) audio.pause();
-                else if (querTocar) tocar();
+                if (document.hidden) {
+                    audio.pause();
+                } else if (querSom && toque.classList.contains('sumir')) {
+                    var p = audio.play();
+                    if (p && p.catch) p.catch(function () {});
+                }
             });
 
             audio.addEventListener('play', atualizarBotao);
             audio.addEventListener('pause', atualizarBotao);
+            audio.addEventListener('volumechange', atualizarBotao);
             atualizarBotao();
         })();
 
