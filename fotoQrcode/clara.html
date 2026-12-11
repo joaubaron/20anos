@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Nossa Foto</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #000;
+        }
+
+        .container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        .foto-fundo {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+        }
+
+        /* Camada ajustada via JS para cobrir só a área visível da foto */
+        .camada-brilhos {
+            position: absolute;
+            z-index: 2;
+            pointer-events: none;
+            overflow: hidden;
+        }
+
+        /* ---------- BOKEH: disco macio com borda mais clara ---------- */
+        .bokeh {
+            position: absolute;
+            width: calc(var(--p) * 1%);
+            aspect-ratio: 1 / 1;
+            border-radius: 50%;
+            background: radial-gradient(circle,
+                rgba(var(--rgb), 0.65) 0%,
+                rgba(var(--rgb), 0.80) 65%,
+                rgba(var(--rgb), 1)    85%,
+                rgba(var(--rgb), 0)    100%);
+            mix-blend-mode: screen;
+            filter: blur(0.8px);
+            opacity: 0;
+            animation: bokehVida var(--dur) ease-in-out 1 both;
+            will-change: opacity, transform;
+        }
+
+        @keyframes bokehVida {
+            0%   { opacity: 0;          transform: translate(-50%, -50%) scale(0.85); }
+            50%  { opacity: var(--max); transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1); }
+            100% { opacity: 0;          transform: translate(calc(-50% + var(--dx) * 2), calc(-50% + var(--dy) * 2)) scale(1.05); }
+        }
+
+        /* ---------- ESTRELA: 4 raios longos + 4 diagonais menores ---------- */
+        .estrela {
+            position: absolute;
+            width: calc(var(--p) * 1%);
+            aspect-ratio: 1 / 1;
+            mix-blend-mode: screen;
+            opacity: 0;
+            background:
+                radial-gradient(circle, #fff 0%, #fff 6%, rgba(var(--rgb), 0.95) 12%, transparent 26%),
+                radial-gradient(ellipse 50% 3% at 50% 50%, #fff 0%, rgba(var(--rgb), 0.85) 50%, transparent 100%),
+                radial-gradient(ellipse 3% 50% at 50% 50%, #fff 0%, rgba(var(--rgb), 0.85) 50%, transparent 100%);
+            filter: drop-shadow(0 0 5px rgba(var(--rgb), 1));
+            animation: estrelaVida var(--dur) ease-in-out 1 both;
+            will-change: opacity, transform;
+        }
+
+        /* Raios diagonais, mais curtos */
+        .estrela::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            transform: rotate(45deg) scale(0.62);
+            background:
+                radial-gradient(ellipse 50% 3% at 50% 50%, #fff 0%, rgba(var(--rgb), 0.75) 50%, transparent 100%),
+                radial-gradient(ellipse 3% 50% at 50% 50%, #fff 0%, rgba(var(--rgb), 0.75) 50%, transparent 100%);
+        }
+
+        @keyframes estrelaVida {
+            0%   { opacity: 0;          transform: translate(-50%, -50%) scale(0.4); }
+            45%  { opacity: var(--max); transform: translate(-50%, -50%) scale(1); }
+            100% { opacity: 0;          transform: translate(-50%, -50%) scale(0.6); }
+        }
+
+        /* ---------- CAMADA DE TOQUE (libera o som no Android) ---------- */
+        .toque {
+            position: absolute;
+            inset: 0;
+            z-index: 4;
+            display: flex;
+            align-items: flex-start;
+            justify-content: flex-end;
+            padding-top: calc(14px + env(safe-area-inset-top, 0px));
+            padding-right: calc(14px + env(safe-area-inset-right, 0px));
+            background: transparent;
+            cursor: pointer;
+            -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation;
+            transition: opacity 0.6s;
+        }
+        .toque.sumir { opacity: 0; pointer-events: none; }
+
+        .toque span {
+            display: inline-flex;
+            align-items: center;
+            height: 36px;
+            padding: 0 12px;
+            border-radius: 999px;
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #fff;
+            font: 12px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            letter-spacing: 0.2px;
+            animation: dica 2.4s ease-in-out infinite;
+        }
+        @keyframes dica {
+            0%, 100% { opacity: 0.4; }
+            50%      { opacity: 0.85; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <img id="foto" src="clara.webp" alt="Nossa Foto" class="foto-fundo">
+        <div id="brilhos" class="camada-brilhos"></div>
+
+        <!-- Cobre a tela até o primeiro toque (libera o áudio) -->
+        <div id="toque" class="toque"><span>🎵 Toque para ouvir</span></div>
+    </div>
+
+    <audio id="trilha" src="nataldascrianas.mp3" loop preload="auto" playsinline></audio>
+
+    <script>
+        /* ================= MÚSICA ================= */
+        (function () {
+            var VOLUME = 0.5;                  // 0 a 1 (menor = mais "por baixo")
+
+            var audio = document.getElementById('trilha');
+            var toque = document.getElementById('toque');
+            var iniciou = false;               // vira true quando o som realmente começa
+
+            audio.volume = VOLUME;
+
+            // 1) Ao abrir: começa MUDO (o navegador permite) para ir carregando
+            audio.muted = true;
+            var inicio = audio.play();
+            if (inicio && inicio.catch) inicio.catch(function () {});
+
+            // 2) Libera o som. Precisa ser chamado DENTRO de um toque/clique
+            function ligarSom() {
+                audio.muted = false;
+                audio.volume = VOLUME;
+                var p = audio.play();
+                if (p && p.then) {
+                    p.then(function () {
+                        iniciou = true;
+                        toque.classList.add('sumir');
+                    }).catch(function () {
+                        // bloqueado: mantém a dica para tentar no próximo toque
+                        audio.muted = true;
+                    });
+                } else {
+                    iniciou = true;
+                    toque.classList.add('sumir');
+                }
+            }
+
+            // Toque na camada: touchend (Android) e click (PC)
+            var ultimoToque = 0;
+            toque.addEventListener('touchend', function (e) {
+                e.preventDefault();            // evita o "clique fantasma" depois
+                ultimoToque = Date.now();
+                ligarSom();
+            }, { passive: false });
+
+            toque.addEventListener('click', function () {
+                if (Date.now() - ultimoToque < 600) return;
+                ligarSom();
+            });
+
+            // Pausa em segundo plano e retoma ao voltar
+            document.addEventListener('visibilitychange', function () {
+                if (document.hidden) {
+                    audio.pause();
+                } else if (iniciou) {
+                    var p = audio.play();
+                    if (p && p.catch) p.catch(function () {});
+                }
+            });
+        })();
+
+        /* ================= BRILHOS ================= */
+        (function () {
+            /* ===== AJUSTES ===== */
+            var N_BOKEH = 8;                   // círculos ao mesmo tempo (no máximo)
+            var BOKEH_MIN = 5, BOKEH_MAX = 16; // tamanho (% da largura da foto)
+            var BOKEH_OPAC_MIN = 0.3, BOKEH_OPAC_MAX = 0.55; // intensidade máxima
+            var BOKEH_DUR_MIN = 4, BOKEH_DUR_MAX = 8;        // quanto tempo ficam na tela (s)
+            var BOKEH_DERIVA = 1.2;            // quanto o círculo se move (vmin)
+
+            var N_ESTRELAS = 10;               // estrelas ao mesmo tempo (no máximo)
+            var ESTRELA_MIN = 5, ESTRELA_MAX = 11; // tamanho (% da largura da foto)
+            var ESTRELA_OPAC_MIN = 0.6, ESTRELA_OPAC_MAX = 0.95;
+            var ESTRELA_DUR_MIN = 2.5, ESTRELA_DUR_MAX = 5;  // quanto tempo ficam na tela (s)
+
+            var PAUSA_MIN = 0.5, PAUSA_MAX = 4; // descanso antes de reaparecer em outro lugar (s)
+
+            var CLAREAR_BOKEH = 0.35;          // 0 = cor pura da foto, 1 = branco
+            var CLAREAR_ESTRELA = 0.7;
+            /* =================== */
+
+            var img = document.getElementById('foto');
+            var camada = document.getElementById('brilhos');
+            var amostra = null;
+            var AW = 64, AH = 64;
+
+            function rand(a, b) { return a + Math.random() * (b - a); }
+
+            function lerCores() {
+                try {
+                    var c = document.createElement('canvas');
+                    c.width = AW; c.height = AH;
+                    var ctx = c.getContext('2d', { willReadFrequently: true });
+                    ctx.drawImage(img, 0, 0, AW, AH);
+                    amostra = ctx.getImageData(0, 0, AW, AH).data;
+                } catch (e) {
+                    amostra = null; // file://: usa dourado
+                }
+            }
+
+            // Cor média de uma pequena região da foto, clareada
+            function corNoPonto(px, py, clarear) {
+                if (!amostra) return '255,225,170';
+                var cx = Math.floor(px * AW), cy = Math.floor(py * AH);
+                var r = 0, g = 0, b = 0, n = 0;
+                for (var dy = -2; dy <= 2; dy++) {
+                    for (var dx = -2; dx <= 2; dx++) {
+                        var x = Math.min(AW - 1, Math.max(0, cx + dx));
+                        var y = Math.min(AH - 1, Math.max(0, cy + dy));
+                        var i = (y * AW + x) * 4;
+                        r += amostra[i]; g += amostra[i + 1]; b += amostra[i + 2]; n++;
+                    }
+                }
+                r /= n; g /= n; b /= n;
+                r = Math.round(r + (255 - r) * clarear);
+                g = Math.round(g + (255 - g) * clarear);
+                b = Math.round(b + (255 - b) * clarear);
+                return r + ',' + g + ',' + b;
+            }
+
+            // Sorteia um ponto, preferindo áreas mais claras da foto
+            function pontoClaro() {
+                var melhor = { x: Math.random(), y: Math.random() }, melhorLuz = -1;
+                if (!amostra) return melhor;
+                for (var t = 0; t < 12; t++) {
+                    var px = Math.random(), py = Math.random();
+                    var i = (Math.min(AH - 1, Math.floor(py * AH)) * AW + Math.min(AW - 1, Math.floor(px * AW))) * 4;
+                    var luz = 0.299 * amostra[i] + 0.587 * amostra[i + 1] + 0.114 * amostra[i + 2];
+                    if (luz > melhorLuz) { melhorLuz = luz; melhor = { x: px, y: py }; }
+                }
+                return melhor;
+            }
+
+            // Área onde a foto realmente aparece (object-fit: contain)
+            function ajustarCamada() {
+                var cw = img.clientWidth, ch = img.clientHeight;
+                var nw = img.naturalWidth, nh = img.naturalHeight;
+                if (!nw || !nh) return;
+                var escala = Math.min(cw / nw, ch / nh);
+                var w = nw * escala, h = nh * escala;
+                camada.style.width = w + 'px';
+                camada.style.height = h + 'px';
+                camada.style.left = ((cw - w) / 2) + 'px';
+                camada.style.top = ((ch - h) / 2) + 'px';
+            }
+
+            // Sorteia novo lugar, tamanho, cor e duração, e dispara a animação
+            function nascer(el, tipo) {
+                var px, py, rgb;
+                if (tipo === 'bokeh') {
+                    px = Math.random(); py = Math.random();
+                    rgb = corNoPonto(px, py, CLAREAR_BOKEH);
+                    var t = Math.pow(Math.random(), 1.4); // mais pequenos que grandes
+                    el.style.setProperty('--p', (BOKEH_MIN + t * (BOKEH_MAX - BOKEH_MIN)).toFixed(1));
+                    el.style.setProperty('--max', rand(BOKEH_OPAC_MIN, BOKEH_OPAC_MAX).toFixed(2));
+                    el.style.setProperty('--dur', rand(BOKEH_DUR_MIN, BOKEH_DUR_MAX).toFixed(1) + 's');
+                    el.style.setProperty('--dx', rand(-BOKEH_DERIVA, BOKEH_DERIVA).toFixed(1) + 'vmin');
+                    el.style.setProperty('--dy', rand(-BOKEH_DERIVA, BOKEH_DERIVA).toFixed(1) + 'vmin');
+                } else {
+                    var pt = pontoClaro();
+                    px = pt.x; py = pt.y;
+                    rgb = corNoPonto(px, py, CLAREAR_ESTRELA);
+                    el.style.setProperty('--p', rand(ESTRELA_MIN, ESTRELA_MAX).toFixed(1));
+                    el.style.setProperty('--max', rand(ESTRELA_OPAC_MIN, ESTRELA_OPAC_MAX).toFixed(2));
+                    el.style.setProperty('--dur', rand(ESTRELA_DUR_MIN, ESTRELA_DUR_MAX).toFixed(1) + 's');
+                }
+                el.style.left = (px * 100) + '%';
+                el.style.top = (py * 100) + '%';
+                el.style.setProperty('--rgb', rgb);
+
+                // reinicia a animação
+                el.style.animation = 'none';
+                void el.offsetWidth;
+                el.style.animation = '';
+            }
+
+            function criar(tipo) {
+                var el = document.createElement('div');
+                el.className = tipo;
+                // ao terminar a vida, descansa um pouco e reaparece em outro lugar
+                el.addEventListener('animationend', function () {
+                    setTimeout(function () { nascer(el, tipo); }, rand(PAUSA_MIN, PAUSA_MAX) * 1000);
+                });
+                camada.appendChild(el);
+                // início escalonado, para não aparecerem todos juntos
+                el.style.animation = 'none';
+                setTimeout(function () { nascer(el, tipo); }, rand(0, PAUSA_MAX + 2) * 1000);
+            }
+
+            function iniciar() {
+                lerCores();
+                ajustarCamada();
+                camada.innerHTML = '';
+                var i;
+                for (i = 0; i < N_BOKEH; i++) criar('bokeh');
+                for (i = 0; i < N_ESTRELAS; i++) criar('estrela');
+            }
+
+            if (img.complete && img.naturalWidth) iniciar();
+            else img.addEventListener('load', iniciar);
+
+            window.addEventListener('resize', ajustarCamada);
+            window.addEventListener('orientationchange', function () {
+                setTimeout(ajustarCamada, 200);
+            });
+        })();
+    </script>
+
+</body>
+</html>
