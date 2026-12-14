@@ -1,6 +1,6 @@
 // Service Workers
 // Toda vez que trocar fotos/áudios, a versão será atualizada automaticamente pelo deploy.yml
-const CACHE_VERSION = '14.12.2026-0925';
+const CACHE_VERSION = '14.12.2026-0930';
 const CACHE_NAME = `20anos-${CACHE_VERSION}`;
 const ASSETS = [
 
