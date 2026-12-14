@@ -149,34 +149,54 @@
         /* ================= MÚSICA ================= */
         (function () {
             var VOLUME = 0.5;                  // 0 a 1 (menor = mais "por baixo")
+            var INICIO_S = 1;                  // começa a música neste segundo
+            var FADE_MS = 3000;                // tempo para o volume subir (ms)
 
             var audio = document.getElementById('trilha');
             var toque = document.getElementById('toque');
             var iniciou = false;               // vira true quando o som realmente começa
+            var fadeTimer = null;
 
-            audio.volume = VOLUME;
+            audio.volume = 0;                  // começa em silêncio
 
             // 1) Ao abrir: começa MUDO (o navegador permite) para ir carregando
             audio.muted = true;
             var inicio = audio.play();
             if (inicio && inicio.catch) inicio.catch(function () {});
 
+            // Sobe o volume aos poucos (fade-in)
+            function fadeIn(duracaoMs) {
+                clearInterval(fadeTimer);
+                var passos = 30;
+                var intervalo = duracaoMs / passos;
+                var passo = 0;
+                audio.volume = 0;
+                fadeTimer = setInterval(function () {
+                    passo++;
+                    audio.volume = Math.min(VOLUME, VOLUME * (passo / passos));
+                    if (passo >= passos) clearInterval(fadeTimer);
+                }, intervalo);
+            }
+
+            function somComecou() {
+                iniciou = true;
+                toque.classList.add('sumir');
+                fadeIn(FADE_MS);
+            }
+
             // 2) Libera o som. Precisa ser chamado DENTRO de um toque/clique
             function ligarSom() {
                 audio.muted = false;
-                audio.volume = VOLUME;
+                audio.volume = 0;              // começa em silêncio
+                try { audio.currentTime = INICIO_S; } catch (e) {}
                 var p = audio.play();
                 if (p && p.then) {
-                    p.then(function () {
-                        iniciou = true;
-                        toque.classList.add('sumir');
-                    }).catch(function () {
+                    p.then(somComecou).catch(function () {
                         // bloqueado: mantém a dica para tentar no próximo toque
                         audio.muted = true;
                     });
                 } else {
-                    iniciou = true;
-                    toque.classList.add('sumir');
+                    somComecou();
                 }
             }
 
